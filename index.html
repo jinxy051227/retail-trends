@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Retail Trends | 商品動向</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f9;color:#172943;font:14px/1.6 system-ui,"Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1290px;margin:auto;padding:0 4%}header{background:#10263e;color:white}
+header>div,.row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}header>div{min-height:68px;padding-block:12px}header b{font-size:20px;letter-spacing:-.6px}header span{color:#9ce1d3;font-size:12px}i{display:inline-block;width:6px;height:19px;background:#58d5bf;box-shadow:9px -6px #9af6d9,-9px 5px #269b96;margin:0 19px 0 9px;vertical-align:middle}
+h1{font-size:27px;margin:0}h2{font-size:16px;margin:0 0 4px}p{margin:4px 0}small,label,footer,summary{font-size:12px;color:#586b81}summary{cursor:pointer}
+button,select,.btn{cursor:pointer;border:1px solid #d5dfe8;background:white;color:#233750;font:inherit;font-size:13px;border-radius:7px;padding:8px 12px}button:hover,.btn:hover{border-color:#088a7a;color:#007869}
+.primary{background:#00776b;color:white;border-color:#00776b}.primary:hover{background:#00574f;color:white}
+section,article,details{border-radius:14px;background:white;border:1px solid #e1e7ef;padding:20px;min-width:0}
+main{padding-block:26px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+#filters,.grid,.metrics{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
+#filters{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}select{width:100%;margin-top:3px}label{display:block}
+.metrics strong{display:block;font-size:clamp(19px,2.1vw,29px);margin:3px 0;letter-spacing:-.7px}.metrics article{padding:15px 18px}
+.up{color:#007966}.down{color:#bc4842}.grid{grid-template-columns:1.2fr 1fr}
+#hint{background:#e0f3ef;color:#124e4a;border-left:4px solid #008579;padding:13px 18px;border-radius:6px}
+.heat{display:grid;grid-template-columns:60px repeat(5,1fr);gap:4px;text-align:center;align-items:center;font-size:12px;margin:14px 0}
+.heat button{padding:9px 0;font-size:12px;font-weight:600;border:none;border-radius:5px}.heat button:hover{outline:2px solid #1c3252}
+#chart{width:100%;display:block;margin:12px 0}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap;font-size:13px;margin-top:12px}th,td{padding:9px;border-bottom:1px solid #edf0f4}th{color:#546679;background:#f6f8fb}td:first-child,th:first-child{text-align:left}td button{border:none;color:#006d67;background:transparent;padding:3px}tr:hover{background:#f4faf9}
+.bar{height:7px;width:100%;background:#edf1f5;border-radius:4px;overflow:hidden}.bar div{background:#10a290;height:100%}#segments{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}#segments p{font-size:12px;margin-top:10px}
+#err{color:#a53623}footer{padding:0 4px 20px}.scroll{overflow:auto}
+@media(max-width:880px){.grid{grid-template-columns:1fr}#filters,.metrics,#segments{grid-template-columns:repeat(2,minmax(0,1fr))}section,article,.metrics article{padding:13px}.heat{grid-template-columns:48px repeat(5,1fr)}.heat button{font-size:11px}h1{font-size:23px}}
+</style>
+<header><div><b><i></i>Retail Trends</b><span id="source"></span></div></header>
+<main>
+<div class="row"><div><h1>商品トレンド分析</h1><small id="dates"></small></div><div class="row"><button id="reset">条件をクリア</button><button id="export" class="primary">↓ ランキング CSV</button></div></div>
+<section id="filters"></section>
+<div class="metrics" id="kpi"></div>
+<div id="hint" aria-live="polite"></div>
+<div class="grid">
+<section><div class="row"><h2>月別推移</h2><div><button id="units" class="primary">販売点数</button> <button id="yen">売上高</button></div></div>
+<small id="legend"></small><svg viewBox="0 0 560 265" id="chart" role="img" aria-label="月別の前年同月比較"></svg><small id="peak"></small></section>
+<section><h2>年代 × 購入時間帯</h2><small>濃いセルほど大きな値です。選択すると絞り込めます。</small><div id="matrix" class="heat"></div><small id="heatnote"></small></section>
+</div>
+<section><div class="row"><div><h2>商品ランキング</h2><small>商品名を選ぶと、その商品の購入傾向に切り替わります。</small></div><label>並び順 <select id="sort" style="width:auto"><option value="qty">販売点数</option><option value="sales">売上高</option><option value="diff">販売点数の増減</option><option value="profit">粗利額</option></select></label></div><div class="scroll"><table><thead id="cols"></thead><tbody id="rank"></tbody></table></div></section>
+<section><h2>購入の内訳</h2><small id="basis"></small><div id="segments"></div></section>
+<details><summary>データの入れ替え・集計ルール</summary>
+<p>匿名化済みの架空明細のみ。UTF-8 の指定形式で直近24か月分を読み込みます。最終月までの未収録月はゼロ扱いです。外部送信・保存はありません。</p>
+<button id="sample">サンプル CSV</button> <button id="import">CSV を開く</button><input type="file" id="file" accept=".csv" hidden> <button id="restore">デモに戻す</button><p id="err" role="alert"></p>
+<p>売上高は値引き後単価 × 点数。粗利額は売上高から原価を引いた金額。再購入率は条件に合う購入者のうち期間内に別の注文でも購入した人の割合です。商品指定時は同じ商品の再購入を数えます。</p>
+<p>冬は12〜2月、春は3〜5月、夏は6〜8月、秋は9〜11月。時間帯は日本時間で開始時刻を含み、終了時刻を含みません。曜日は祝日を考慮しません。前年がゼロのときは増減率を表示しません。</p></details>
+<footer>Retail Trends　/　CRM × POS　　売上は観測された購入実績です。欠品時の需要や施策による因果関係は推定していません。</footer>
+</main>
+<script id="engine">
+const ages=['20歳未満','20代','30代','40代','50代','60歳以上','不明'],slots=['早朝','午前','昼','夕方','夜'],seasons=['冬','春','夏','秋'];
+const fields='order_id,customer_id,date,hour,age_group,store,channel,tier,category,product,quantity,price,cost,promo'.split(',');
+const pad=n=>String(n).padStart(2,'0'),period=n=>Math.floor(n/12)+'-'+pad(n%12+1);
+function line(a){
+ const [order,id,date,h,age,store,channel,tier,category,product,q,p,c,promo]=a;
+ const m=+date.slice(5,7),month=+date.slice(0,4)*12+m-1;
+ return {order,id,date,month,age,store,channel,tier,category,product,promo,qty:+q,sales:p*q,profit:(p-c)*q,
+ season:seasons[Math.floor(m%12/3)],slot:slots[[6,11,15,19,24].findIndex(v=>h<v)],day:[0,6].includes(new Date(date).getUTCDay())?'土日':'平日'};
+}
+function demo(){
+ let seed=721,random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),int=n=>Math.floor(random()*n),pick=a=>a[int(a.length)];
+ const products=[['飲料','アイスコーヒー',178,2,1,2],['飲料','ほうじ茶',128,3,5,1],['飲料','ホットコーヒー',158,0,3,1],['惣菜','鮭おにぎり',148,1,2,2],['惣菜','唐揚げ弁当',548,3,3,2],['惣菜','海鮮丼',698,1,4,3],['日配','ヨーグルト',198,1,5,1],['日配','バニラアイス',168,2,1,4],['青果','りんご',158,3,5,1],['青果','みかん',398,0,6,1],['青果','カットすいか',358,2,3,3],['加工食品','鍋つゆ',298,0,4,3]];
+ let rows=[],seq=0;
+ for(let t=0;t<24;t++){
+  let ym=period(2024*12+11+t),days=new Date(Date.UTC(+ym.slice(0,4),+ym.slice(5),0)).getUTCDate();
+  const orders=680+int(150)+(t>=12?50:0);
+  for(let o=0;o<orders;o++){
+   let id=int(3600),age=pickAge(id),hour=pick([5,8,9,10,11,12,12,13,15,16,17,17,18,18,19,20,22]),slot=[6,11,15,19,24].findIndex(v=>hour<v);
+   let order=['O'+(++seq),'C'+id,ym+'-'+pad(int(days)+1),hour,ages[age],['梅田','三宮','堺'][id%3],random()<.18?'EC':'店頭',['一般','シルバー','ゴールド'][id%11<6?0:id%11<9?1:2]];
+   let pool=products.map(([cat,name,price,s,a,h],i)=>({cat,name,price,w:(s===Math.floor(t%12/3)?3:1)*(a===age?2:1)*(h===slot?2.4:1)*(t>=12?(i===0?1.55:i===4?.78:1):1)}));
+   for(let k=1+int(3);k;k--){
+    let v=random()*pool.reduce((z,x)=>z+x.w,0),[{cat,name,price}]=pool.splice(pool.findIndex(x=>(v-=x.w)<0),1),sale=random()<.21;
+    rows.push(order.concat(cat,name,1+int(2),Math.round(price*(sale?.85:1)),Math.round(price*.64),sale?'特売':'通常'));
+   }
+  }
+ }
+ return rows;
+ function pickAge(id){return [1,2,3,4,5,2,3,0,6,4,5,1,2][id%13]}
+}
+function parse(text){
+ const [header,...lines]=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
+ if(header!==fields.join(',')||!lines.length||lines.length>100000)throw Error('ヘッダーまたは行数を確認してください（1〜100,000明細）。');
+ const orders=new Map(),keys=new Set(),cats=new Map();
+ return lines.map((s,i)=>{
+  const a=s.split(','),[order,id,d,h,age,,,,cat,name,q,p,c]=a;
+  const key=order+','+name,info=a.slice(1,8).join(',');
+  if(a.length!==14||a.some(x=>!x||x.length>60||x.trim()!==x||/^[=+@-]|["\x00-\x1f]/.test(x))||
+   !/^20\d\d-\d\d-\d\d$/.test(d)||!Number.isFinite(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d||
+   !/^([01]?\d|2[0-3])$/.test(h)||!ages.includes(age)||![q,p,c].every(v=>/^\d{1,6}$/.test(v))||+q<1||+q>999||
+   keys.has(key)||(orders.has(order)&&orders.get(order)!==info)||(cats.has(name)&&cats.get(name)!==cat))
+    throw Error((i+2)+'行目の形式・重複・注文属性を確認してください。');
+  orders.set(order,info);keys.add(key);cats.set(name,cat);return line(a);
+ });
+}
+function totals(rows){
+ let qty=0,sales=0,profit=0,customers=new Map();
+ for(let r of rows){qty+=r.qty;sales+=r.sales;profit+=r.profit;
+ if(!customers.has(r.id))customers.set(r.id,new Set());customers.get(r.id).add(r.order)}
+ return {qty,sales,profit,count:customers.size,repeat:customers.size?[...customers.values()].filter(v=>v.size>=2).length/customers.size:null};
+}
+function split(rows,end,f){
+ let now=[],prev=[];
+ for(let r of rows)if(r.month<=end&&r.month>end-24&&Object.keys(f).every(k=>!f[k]||r[k]===f[k]))(r.month>end-12?now:prev).push(r);
+ return [now,prev]
+}
+</script>
+<script id="view">
+const $=id=>document.getElementById(id),put=(id,v)=>$(id).innerHTML=v,esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const labels={category:'カテゴリー',product:'商品',age:'年代',season:'季節',slot:'時間帯',store:'店舗',channel:'販売経路',day:'曜日区分',tier:'会員ランク',promo:'販促'};
+const num=v=>v.toLocaleString('ja-JP'),pct=v=>v==null?'—':(100*v).toFixed(1)+'%',signed=v=>(v>0?'+':'')+num(v);
+const csv=(name,rows)=>{
+ let url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
+ a.href=url;a.download=name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)
+};
+const demoRows=demo(),keys=Object.keys(labels),times=['0–6','6–11','11–15','15–19','19–24'];
+let data,end,options,metric='qty',ranked;
+function load(rows,source){
+ data=rows;end=data.reduce((v,r)=>Math.max(v,r.month),0);
+ options={age:ages,season:seasons,slot:slots};
+ $('source').textContent=source+'　/　'+num(rows.length)+' 明細';
+ $('dates').textContent=period(end-11)+' 〜 '+period(end)+'　・　前年同期と比較　/　JST';
+ put('filters',keys.map(k=>{
+  options[k]??=[...new Set(data.map(r=>r[k]))];
+  return '<label>'+labels[k]+'<select id="'+k+'"><option value="">すべて</option>'+options[k].map((v,i)=>'<option value="'+esc(v)+'">'+esc(v)+(k==='slot'?' '+times[i]+'時':'')+'</option>').join('')+'</select></label>'
+ }).join(''));render()
+}
+function delta(a,b,pt=false){
+ if(a==null||b==null||(!pt&&!b))return '比較なし';
+ const v=pt?a-b:a/b-1;
+ return '<b class="'+(v<0?'down':'up')+'">'+(v>0?'+':'')+(100*v).toFixed(1)+(pt?' pt':'%')+'</b>'
+}
+function sum(rows){return rows.reduce((s,r)=>s+r[metric],0)}
+function chart(now,prev,f){
+ let months=Array.from({length:12},(_,i)=>end-11+i),values=[now,prev].map((rows,j)=>months.map(m=>f.season&&seasons[Math.floor((m+1)%12/3)]!==f.season?null:sum(rows.filter(r=>r.month===m-j*12))));
+ const max=Math.max(4,...values.flat()),top=Math.ceil(max/4)*4,x=i=>74+i*42,y=v=>230-v/top*205;
+ let svg='';
+ for(let i=0;i<=4;i++){let v=i*top/4;svg+='<path d="M70 '+y(v)+'H550" stroke="#e3eaf1"/><text x="62" y="'+(y(v)+4)+'" text-anchor="end">'+num(v)+'</text>'}
+ months.forEach((m,i)=>svg+='<text x="'+x(i)+'" y="255" text-anchor="middle">'+(m%12+1)+'月</text>');
+ for(let j of [1,0]){
+  let path='',dots='',color=j?'#91a2c1':'#008276';
+  values[j].forEach((v,i)=>{
+   if(v===null)return;
+   path+=(i&&values[j][i-1]!=null?'L':'M')+x(i)+' '+y(v);
+   dots+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="4.5" fill="'+color+'"><title>'+period(months[i]-12*j)+'　'+num(v)+'</title></circle>'
+  });
+  svg+='<path d="'+path+'" stroke="'+color+'" fill="none" stroke-width="3" '+(j?'stroke-dasharray="6 4"':'')+'/>'+dots
+ }
+ put('chart','<g fill="#526781" font-size="12">'+svg+'</g>');
+ const peak=Math.max(...values[0]);
+ $('peak').textContent=peak?'最多月　'+period(months[values[0].indexOf(peak)])+'　/　'+num(peak)+(metric==='qty'?' 点':' 円'):'該当する購入はありません';
+}
+const columns=['商品','販売点数','前年同期比','増減点数','売上高 (円)','平均単価 (円)','粗利額 (円)','購入者数','再購入率'];
+function render(){
+ const f=Object.fromEntries(keys.map(k=>[k,$(k).value])),[now,prev]=split(data,end,f),a=totals(now),b=totals(prev);
+ const unit=metric==='qty'?'販売点数':'売上高（円）';
+ $('units').className=metric==='qty'?'primary':'';$('yen').className=metric==='sales'?'primary':'';
+ put('kpi',[['sales','売上高','¥'],['qty','販売点数',''],['count','購入者数',''],['repeat','再購入率','']].map(([k,label,p])=>'<article><small>'+label+'</small><strong>'+p+(k==='repeat'?pct(a[k]):num(a[k]))+'</strong><small>前年同期比　'+delta(a[k],b[k],k==='repeat')+'</small></article>').join(''));
+ put('legend','<b class="up">● 今期</b>　 ┄ 前年同期　/　'+unit);
+ chart(now,prev,f);
+ const cells=ages.flatMap(age=>slots.map(slot=>sum(now.filter(r=>r.age===age&&r.slot===slot)))),max=Math.max(1,...cells);
+ put('matrix','<span>時</span>'+times.map(t=>'<span>'+t+'</span>').join('')+ages.map((age,i)=>'<span>'+age+'</span>'+slots.map((slot,j)=>{
+  let n=cells[i*5+j],v=n/max;
+  return '<button data-cell="'+(i*5+j)+'" title="'+age+' '+slot+' '+num(n)+'" style="background:rgba(0,116,104,'+(.04+.96*v)+');color:'+(v>.57?'white':'#143d40')+'">'+(n?(n>=10000?(n/10000).toFixed(1)+'万':num(n)):'–')+'</button>'
+ }).join('')).join(''));
+ $('heatnote').textContent=unit+' 合計　/　集計対象の明細のみ。時間幅は均等ではありません。';
+ const names=[...new Set(now.concat(prev).map(r=>r.product))],choice=$('sort').value;
+ ranked=names.map(name=>{
+  let s=totals(now.filter(r=>r.product===name)),old=totals(prev.filter(r=>r.product===name));
+  return {...s,name,old:old.qty,diff:s.qty-old.qty}
+ }).sort((x,y)=>y[choice]-x[choice]);
+ put('cols','<tr>'+columns.map(v=>'<th>'+v+'</th>').join('')+'</tr>');
+ put('rank',ranked.map((r,i)=>'<tr><td><button data-index="'+i+'">'+esc(r.name)+'</button></td><td>'+num(r.qty)+'</td><td>'+delta(r.qty,r.old)+'</td><td>'+signed(r.diff)+'</td><td>'+num(r.sales)+'</td><td>'+(r.qty?num(Math.round(r.sales/r.qty)):'—')+'</td><td>'+num(r.profit)+'</td><td>'+num(r.count)+'</td><td>'+pct(r.repeat)+'</td></tr>').join('')||'<tr><td colspan="9">該当なし</td></tr>');
+ const best=ranked.slice().sort((x,y)=>y[metric]-x[metric])[0],index=cells.indexOf(max);
+ $('hint').textContent=!a.qty?'該当する購入がありません。条件を変えてください。':a.count<10?'購入者が10人未満です。絞り込みを緩めて傾向を確認してください。':!a[metric]?'選択した指標はゼロです。':
+ '集計対象の'+unit+'首位は「'+best.name+'」で全体の'+pct(best[metric]/a[metric])+'。'+(f.product?'この商品':'全対象商品')+'の最多層は '+ages[Math.floor(index/5)]+' × '+times[index%5]+'時（'+num(max)+(metric==='qty'?'点':'円')+'）。';
+ if(f.product&&a.count>=10&&a[metric]){
+  const base=split(data,end,{...f,product:'',category:''})[0],ratio=a[metric]/sum(base);
+  const groups=ages.slice(0,-1).map(age=>{
+   const all=base.filter(r=>r.age===age),selected=now.filter(r=>r.age===age);
+   return {age,n:totals(selected).count,share:sum(selected)/sum(all)}
+  }).filter(g=>g.n>=10&&Number.isFinite(g.share)).sort((x,y)=>y.share-x.share);
+  const lead=groups[0];
+  $('hint').textContent='「'+f.product+'」の'+unit+'は '+num(a[metric])+(metric==='qty'?'点':'円')+'。最多は '+ages[Math.floor(index/5)]+' × '+times[index%5]+'時（'+num(max)+(metric==='qty'?'点':'円')+'）。';
+  if(!f.age&&lead&&groups.length>1)$('hint').textContent+=' 年代別に全商品に占める割合を見ると、'+lead.age+'が最高で '+pct(lead.share)+'（全年代 '+pct(ratio)+'、当該商品購入者10人以上の既知年代を比較）。';
+ }
+ $('basis').textContent=unit+'の構成比';
+ put('segments',['season','tier','channel','promo'].map(k=>'<div><b>'+labels[k]+'</b>'+options[k].map(v=>{
+  let share=a[metric]?sum(now.filter(r=>r[k]===v))/a[metric]:null;
+  return '<p class="row"><span>'+esc(v)+'</span>'+pct(share)+'</p><div class="bar"><div style="width:'+100*share+'%"></div></div>'
+ }).join('')+'</div>').join(''));
+ $('export').disabled=!ranked.length;
+}
+$('rank').onclick=e=>{if(e.target.dataset.index!=null){$('product').value=ranked[e.target.dataset.index].name;render();window.scrollTo(0,0)}};
+$('matrix').onclick=e=>{const i=Number(e.target.dataset.cell);if(Number.isInteger(i)){
+ const age=ages[Math.floor(i/5)],slot=slots[i%5],clear=$('age').value===age&&$('slot').value===slot;
+ $('age').value=clear?'':age;$('slot').value=clear?'':slot;render()
+}};
+$('filters').onchange=e=>{
+ if(e.target.id==='category')$('product').value='';
+ if(e.target.id==='product'&&e.target.value)$('category').value=data.find(r=>r.product===e.target.value).category;
+ render()
+};
+$('sort').onchange=render;
+$('reset').onclick=()=>{for(const k of keys)$(k).value='';render()};
+$('units').onclick=()=>{metric='qty';render()};$('yen').onclick=()=>{metric='sales';render()};
+$('export').onclick=()=>csv('ranking-'+period(end),[columns,...ranked.map(r=>[r.name,r.qty,r.old?pct(r.qty/r.old-1):'',r.diff,r.sales,r.qty?Math.round(r.sales/r.qty):'',r.profit,r.count,pct(r.repeat)])]);
+$('sample').onclick=()=>csv('sample',[fields,...demoRows]);
+$('import').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+ try{let f=e.target.files[0];if(!f)return;if(f.size>18000000)throw Error('18 MB 以下のファイルを選択してください。');
+ let rows=parse(await f.text());
+ for(const k of ['store','channel','tier','category','product','promo'])if(new Set(rows.map(r=>r[k])).size>150)throw Error('各分類は150種類以内です。');
+ load(rows,'CSV 読込済み');$('err').textContent=''
+ }catch(err){$('err').textContent=err.message}finally{e.target.value=''}
+};
+$('restore').onclick=()=>{load(demoRows.map(line),'デモデータ');$('err').textContent=''};
+$('restore').click();
+</script></html>
