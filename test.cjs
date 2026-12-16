@@ -5,10 +5,10 @@ const scripts=[...html.matchAll(/<script id="\w+">([\s\S]*?)<\/script>/g)].map(m
 const elements={};
 const document={getElementById(id){
  if(!html.includes('id="'+id+'"')&&!elements.filters?.innerHTML.includes('id="'+id+'"')) throw Error(id);
- return elements[id]??={value:id==='sort'?'qty':'',click(){this.onclick()},innerHTML:''};
+ return elements[id]??={value:({sort:'qty',lead:'3',cycle:'7',buffer:'2',pack:'6',discount:'10'})[id]||'',click(){this.onclick()},innerHTML:''};
 }};
-const run=new Function('document','window',scripts.join('\n')+'\nreturn {parse,totals,split,fields,demoRows,load,render,period,getRank:()=>ranked}');
-const {parse,totals,split,fields,demoRows,load,render,period,getRank}=run(document,{scrollTo(){}});
+const run=new Function('document','window',scripts.join('\n')+'\nreturn {forecast,fit,predict,decide,getPlans:()=>plans,parse,totals,split,fields,demoRows,load,render,period,getRank:()=>ranked}');
+const {forecast,fit,predict,decide,getPlans,parse,totals,split,fields,demoRows,load,render,period,getRank}=run(document,{scrollTo(){}});
 const read=lines=>parse([fields,...lines].join('\n'));
 const fixture=['A,C,2025-12-01,06,20代,梅田,EC,一般,食品,パン,2,100,60,通常',
  'A,C,2025-12-01,06,20代,梅田,EC,一般,食品,米,1,200,100,通常',
@@ -37,4 +37,49 @@ elements.reset.click();elements.yen.click();
 assert.ok(elements.legend.innerHTML.includes('売上高'));
 load(rows,'test');assert.ok(elements.rank.innerHTML.includes('比較なし'));
 elements.age.value='40代';render();assert.equal(elements.export.disabled,true);
-console.log('PASS');
+for(const name of ['梅田','三宮','堺']){
+ const store=full.filter(r=>r.store===name);
+ const r=forecast(store,end);
+ console.log(name,r.method,r.wape,r.benchmark,r.ridge,r.n);
+ assert.equal(r.n,36);
+ assert.equal(forecast(store.filter(x=>x.month!==end-10),end),null);
+}
+elements.age.value='';load(full,'デモデータ');
+console.log(elements.branch.value,getPlans().map(p=>[p.name,p.pred,p.on,p.order,p.state,p.promo]));
+const settings={lead:3,cycle:7,buffer:2,pack:6,discount:10};
+const example={pred:310,recent:60,last:100,price:200,margin:60,count:10};
+const check=(on,arriving=0,changes={})=>decide({...example,...changes},{on,arriving},settings,31);
+assert.equal(check(25,5).order,90);
+assert.equal(check(26,5).order,90);
+assert.equal(check(25).state,'納品前不足');
+assert.equal(check(120).order,0);
+assert.equal(check(30).state,'要補充');
+assert.equal(check(300).state,'滞留候補');
+assert.equal(check(450,0,{last:0}).state,'滞留候補');
+assert.equal(check(450).lift,.5);
+assert.equal(check(450,0,{margin:10}).promo,'値引き回避');
+assert.equal(check(450,0,{count:9}).promo,'単価を確認');
+assert.equal(check(null).order,null);
+assert.equal(check(0,null).order,null);
+assert.equal(check(0,0,{pred:null}).order,null);
+assert.equal(check(0,0,{pred:0}).order,null);
+const history=Array.from({length:24},(_,i)=>i+10);
+const altered=history.map((v,i)=>i<19?v:9999);
+const weights=fit([{y:history}],19);
+assert.deepEqual(weights,fit([{y:altered}],19));
+assert.deepEqual(predict(history,19,weights),predict(altered,19,weights));
+assert.equal(getPlans()[0].order,48);
+const before=getPlans().map(r=>r.on);
+elements.strategy.value='ml';elements.strategy.onchange();
+assert.equal(getPlans().length,12);assert.deepEqual(getPlans().map(r=>r.on),before);
+assert.ok(getPlans().every(r=>Number.isFinite(r.pred)&&r.pred>=0));
+elements.planTab.click();assert.equal(elements.analysis.hidden,true);
+elements.analysisTab.click();assert.equal(elements.plan.hidden,true);
+elements.lead.value='29';elements.lead.oninput();assert.equal(getPlans().length,0);
+elements.lead.value='3';elements.lead.oninput();
+load(full,'CSV 読込済み');assert.ok(getPlans().every(r=>r.order===null));
+const edit=(key,value)=>elements.decisions.onchange({target:{value,dataset:{key,i:'0'}}});
+edit('on','0');edit('arriving','0');assert.ok(getPlans()[0].order>0);
+elements.branch.value='堺';elements.branch.onchange();assert.equal(getPlans()[0].order,null);
+elements.branch.value='梅田';elements.branch.onchange();assert.ok(getPlans()[0].order>0);
+console.log('PASS: analytics, backtest, ordering, promotion and inventory isolation');

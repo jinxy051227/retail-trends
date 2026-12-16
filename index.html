@@ -23,7 +23,57 @@ main{padding-block:26px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr
 @media(max-width:880px){.grid{grid-template-columns:1fr}#filters,.metrics,#segments{grid-template-columns:repeat(2,minmax(0,1fr))}section,article,.metrics article{padding:13px}.heat{grid-template-columns:48px repeat(5,1fr)}.heat button{font-size:11px}h1{font-size:23px}}
 </style>
 <header><div><b><i></i>Retail Trends</b><span id="source"></span></div></header>
-<main>
+<style>
+[hidden]{display:none!important}
+nav{display:flex;gap:8px;max-width:1290px;margin:18px auto 0;padding:0 4%}
+#plan input{width:76px;font:inherit;color:#172943;background:#f8fafc;border:1px solid #c9d7e2;padding:8px;border-radius:6px}
+#plan input:invalid{border-color:#bd4238}
+#plan label{display:flex;flex-direction:column;gap:4px}
+#planControls{display:flex;align-items:end;gap:14px;flex-wrap:wrap}
+#planControls select{min-width:110px;margin:0}
+#review{padding:18px;background:#13334a;border-radius:14px;color:white}
+#review small{color:#bdd8e2}
+#review strong{color:#94ead4}
+#plan .pick{background:#e4f5f1}
+#plan .pick button{font-weight:bold}
+#plan .metrics strong{font-size:22px}
+#plan table input{padding:5px;width:68px;text-align:right}
+#plan td{padding:8px 6px}
+#explain{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#explain p{margin-top:8px}
+#plan .flag{background:#ffebd5;color:#8a4107;border-radius:5px;padding:4px 7px;font-size:12px}
+@media(max-width:760px){#explain{grid-template-columns:1fr}}
+</style>
+<nav><button id="analysisTab" class="primary">購買分析</button><button id="planTab">需要予測・発注計画</button></nav>
+<main id="plan" hidden>
+<div class="row"><div><h1>需要予測・発注計画</h1><small id="planDate"></small></div><button class="primary" id="planExport">↓ 計画 CSV</button></div>
+<section><div id="planControls">
+<label>対象店舗<select id="branch"></select></label>
+<label>予測方法<select id="strategy"><option value="auto">自動選択</option><option value="ml">リッジ回帰</option><option value="base">前年同月法</option></select></label>
+<label>納品までの日数<input type="number" min="0" max="28" id="lead" value="3"></label>
+<label>発注間隔（日）<input type="number" min="1" max="28" id="cycle" value="7"></label>
+<label>安全在庫（日）<input type="number" min="0" max="28" id="buffer" value="2"></label>
+<label>発注単位（点）<input type="number" min="1" max="999" id="pack" value="6"></label>
+<label>試す値引率（%）<input type="number" min="1" max="50" id="discount" value="10"></label></div>
+<p><small>店舗の全顧客・全チャネルを集計します。購買分析の絞り込みは適用しません。日数の合計は28日以内で指定してください。</small></p>
+<p id="modeNote"></p></section>
+<div id="warning" class="down" role="alert"></div>
+<div id="forecastBody">
+<div id="review"></div>
+<div class="metrics" id="planKpi" style="margin:14px 0"></div>
+<section><h2>商品別の対応候補</h2><small>商品名を押すと判断根拠を表示します。在庫と入荷予定は編集可能です。入荷予定には発注対象期間に間に合う確定分だけを含めます。</small>
+<div class="scroll"><table><thead><tr><th>商品</th><th>直近実績*</th><th>翌月予測</th><th>手持ち</th><th>入荷予定</th><th>推奨発注</th><th>在庫日数</th><th>在庫判定</th><th>販促案</th></tr></thead><tbody id="decisions"></tbody></table></div>
+<small>* 最終集計月の販売点数。表示は点単位です。発注・値引きは実行されません。</small></section>
+<h2 id="selection" style="margin:20px 0 10px"></h2><div id="explain"></div>
+</div>
+<details><summary>予測の仕組みと判定基準</summary>
+<p>完了した24か月の店舗実績を使用。商品ごとに12か月以上の販売月があり、直近3か月で合計10点以上の場合のみ予測します。欠品・終売と販売ゼロは区別できません。</p>
+<p>店舗内の商品をまとめてリッジ回帰を学習します。説明変数は前年同月、直前月、直近3か月平均、前年同月と直近の販売ペースを組み合わせた値です。前年同月の実績をそのまま使う方法とも比較します。</p>
+<p>末尾6か月を1か月ずつ予測。前半3か月で店舗全体の絶対誤差合計が小さい方法を選び、後半3か月で選択後の誤差を測定します。WAPE は絶対誤差合計 ÷ 実績合計。小さいほど実績に近く、実績ゼロでは算出しません。</p>
+<p>翌月の販売予測を暦日数で割り、納品日数＋発注間隔＋安全日数を掛けた数量を切り上げます。手持ちと入荷予定を引いた不足数を発注単位で切り上げます。手持ちが予測の45日分以上、または30日分以上で直近3か月の販売点数が前年同期より20%以上少ない場合に滞留候補とします。</p>
+<p>値引き試算には直近3か月の通常販売の平均単価と平均原価を使います。販促の因果効果、消費期限、納品時刻、棚容量、廃棄費用は含みません。日数と判定基準はデモ用の仮定です。</p></details>
+</main>
+<main id="analysis">
 <div class="row"><div><h1>商品トレンド分析</h1><small id="dates"></small></div><div class="row"><button id="reset">条件をクリア</button><button id="export" class="primary">↓ ランキング CSV</button></div></div>
 <section id="filters"></section>
 <div class="metrics" id="kpi"></div>
@@ -98,6 +148,99 @@ function split(rows,end,f){
  for(let r of rows)if(r.month<=end&&r.month>end-24&&Object.keys(f).every(k=>!f[k]||r[k]===f[k]))(r.month>end-12?now:prev).push(r);
  return [now,prev]
 }
+const total=xs=>xs.reduce((a,b)=>a+b,0);
+const dot=(a,b)=>total(a.map((v,i)=>v*b[i]));
+function ready(y,t){
+ return y.slice(0,t).filter(x=>x>0).length>=12&&total(y.slice(t-3,t))>=10;
+}
+function features(y,t){
+ const avg=total(y.slice(t-3,t))/3;
+ const pace=total(y.slice(t-12,t))/12;
+ return [1,y[t-12],y[t-1],avg,y[t-12]*Math.min(2,avg/Math.max(1,pace))];
+}
+// Fit on preceding observations only. Standardize by training RMS before regularization.
+function fit(series,t){
+ const samples=[];
+ for(const {y} of series)for(let i=12;i<t;i++){
+  if(ready(y,i))samples.push([features(y,i),y[i]]);
+ }
+ if(!samples.length)return null;
+ const cols=[0,1,2,3,4];
+ const scale=cols.map(j=>Math.sqrt(total(samples.map(([x])=>x[j]**2))/samples.length)||1);
+ const a=cols.map(i=>[...cols.map(j=>i===j&&i!==0?2:0),0]);
+ for(const [raw,target] of samples){
+  const x=raw.map((n,j)=>n/scale[j]);
+  for(const i of cols){
+   for(const j of cols)a[i][j]+=x[i]*x[j];
+   a[i][5]+=x[i]*target;
+  }
+ }
+ for(const i of cols){
+  const pivot=a[i][i];
+  a[i]=a[i].map(x=>x/pivot);
+  for(const j of cols)if(i!==j){
+   const factor=a[j][i];
+   a[j]=a[j].map((x,k)=>x-factor*a[i][k]);
+  }
+ }
+ return cols.map(i=>a[i][5]/scale[i]);
+}
+function predict(y,t,coef){
+ return {base:y[t-12],ml:coef?Math.max(0,Math.round(dot(features(y,t),coef))):y[t-12]};
+}
+function forecast(rows,end,strategy="auto"){
+ const groups=new Map(),months=new Set();
+ for(const r of rows){
+  const i=r.month-end+23;
+  if(i<0||i>23)continue;
+  months.add(i);
+  if(!groups.has(r.product))groups.set(r.product,{name:r.product,y:Array(24).fill(0),regular:[]});
+  let g=groups.get(r.product);
+  g.y[i]+=r.qty;
+  if(i>=21&&r.promo==='通常')g.regular.push(r);
+ }
+ if(months.size<24)return null;
+ const series=[...groups.values()],tests=[];
+ for(let t=18;t<24;t++){
+  const coef=fit(series,t);
+  for(const {y,name} of series)if(ready(y,t)&&coef){
+   tests.push({name,t,actual:y[t],...predict(y,t,coef)});
+  }
+ }
+ const valid=tests.filter(r=>r.t<21),hold=tests.filter(r=>r.t>=21);
+ const err=(rs,k)=>total(rs.map(r=>Math.abs(r.actual-r[k])));
+ const score=(rs,k)=>{const d=total(rs.map(r=>r.actual));return d?err(rs,k)/d:null};
+ const method=strategy!=="auto"?strategy:valid.length>=6&&err(valid,'ml')<err(valid,'base')?'ml':'base';
+ const model=fit(series,24);
+ if(method==="ml"&&!model)return null;
+ const products=series.map(({name,y,regular})=>{
+  const recent=total(y.slice(21)),last=total(y.slice(9,12));
+  const count=total(regular.map(r=>r.qty));
+  const price=count?total(regular.map(r=>r.sales))/count:null;
+  const margin=count?total(regular.map(r=>r.profit))/count:null;
+  const eligible=ready(y,24),pred=eligible?predict(y,24,model)[method]:null;
+  return {name,pred,recent,last,price,margin,count,actual:y[23],error:score(hold.filter(r=>r.name===name),method)};
+ });
+ return {products,method,wape:score(hold,method),benchmark:score(hold,'base'),ridge:score(hold,'ml'),n:hold.length};
+}
+function decide(p,stock,config,days){
+ const {lead,cycle,buffer,pack,discount}=config;
+ const {on,arriving}=stock;
+ const rate=p.pred/days;
+ const goal=Math.ceil(p.pred*(lead+cycle+buffer)/days);
+ const cover=rate>0&&on!=null?on/rate:null;
+ const extra=p.price!=null?p.margin-p.price*discount/100:null;
+ const lift=extra>0?p.margin/extra-1:null;
+ const result={cover,goal,extra,lift,order:null,state:'履歴不足',promo:'判定保留'};
+ if(p.pred==null)return result;
+ if(on==null||arriving==null)return {...result,state:'在庫未入力'};
+ if(!rate)return {...result,state:'需要を確認'};
+ const order=Math.ceil(Math.max(0,goal-on-arriving)/pack)*pack;
+ const slow=cover>=45||(cover>=30&&p.last>0&&p.recent<=.8*p.last);
+ const state=cover<lead?'納品前不足':slow?'滞留候補':order?'要補充':'適正在庫';
+ const promo=state==='納品前不足'||order?'補充優先':!slow?'通常販売':p.count<10?'単価を確認':extra<=0?'値引き回避':lift>.5?'陳列を変更':'小規模テスト';
+ return {...result,state,order,promo};
+}
 </script>
 <script id="view">
 const $=id=>document.getElementById(id),put=(id,v)=>$(id).innerHTML=v,esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -109,6 +252,76 @@ const csv=(name,rows)=>{
 };
 const demoRows=demo(),keys=Object.keys(labels),times=['0–6','6–11','11–15','15–19','19–24'];
 let data,end,options,metric='qty',ranked;
+const settings=['lead','cycle','buffer','pack','discount'];
+let stockBook=new Map(),report,chosen=0,plans=[],simulated=true;
+function showPlan(flag){
+ $('plan').hidden=!flag;$('analysis').hidden=flag;
+ $('planTab').className=flag?'primary':'';
+ $('analysisTab').className=flag?'':'primary';
+}
+$('planTab').onclick=()=>showPlan(true);
+$('analysisTab').onclick=()=>showPlan(false);
+function resetPlanning(demoMode){
+ simulated=demoMode;stockBook.clear();
+ put('branch',options.store.map(s=>'<option value="'+esc(s)+'">'+esc(s)+'</option>').join(''));
+ $('branch').value=options.store[0];
+ $('modeNote').textContent=simulated?'架空の在庫と入荷予定を設定しています。編集結果はページを閉じるかデータを切り替えると消えます。':'CSV に在庫情報は含まれません。各商品の手持ちと入荷予定を0〜9,999,999の整数で入力してください（入荷なしは 0）。再読込で入力は消えます。';
+ branchChanged();
+}
+function branchChanged(){
+ const store=$('branch').value;
+ report=forecast(data.filter(r=>r.store===store),end,$('strategy').value||'auto');
+ chosen=0;
+ $('planDate').textContent=period(end+1)+' の販売予測　/　'+period(end)+' 末時点の計画';
+ if(report&&!stockBook.has(store)){
+  stockBook.set(store,report.products.map((p,i)=>simulated?{
+   on:[6,14,231,66,6,23,2,16,67,25,6,17][i%12],
+   arriving:i%3===1?6:0
+  }:{on:null,arriving:null}));
+ }
+ planRender();
+}
+function readInt(id,min,max){
+ const s=$(id).value;
+ return /^\d+$/.test(s)&&+s>=min&&+s<=max?+s:null;
+}
+function planRender(){
+ const config=Object.fromEntries(settings.map((k,i)=>[k,readInt(k,[0,1,0,1,1][i],[28,28,28,999,50][i])]));
+ const {lead,cycle,buffer,pack,discount}=config;
+ const warning=!report?'店舗の月次データまたは学習用の履歴が不足しています。予測と発注計画を停止しました。':
+ Object.values(config).includes(null)||lead+cycle+buffer>28?'各条件を範囲内の整数で入力し、合計日数を28日以内にしてください。':'';
+ $('warning').textContent=warning;$('forecastBody').hidden=!!warning;$('planExport').disabled=!!warning;
+ if(warning){plans=[];return}
+ const days=new Date(Date.UTC(Math.floor((end+1)/12),(end+1)%12+1,0)).getUTCDate();
+ const stocks=stockBook.get($('branch').value);
+ plans=report.products.map((p,i)=>({...p,...stocks[i],...decide(p,stocks[i],config,days)}));
+ const good=plans.filter(p=>p.pred!=null),orders=plans.filter(p=>p.order!=null);
+ const urgent=plans.filter(p=>p.state==='納品前不足'),slow=plans.filter(p=>p.state==='滞留候補');
+ const name=report.method==='ml'?'リッジ回帰':'前年同月法';
+ put('review','<div class="row"><b>選択モデル　'+name+'</b><strong>検証 WAPE　'+pct(report.wape)+'</strong></div><small>直近3か月の検証（'+report.n+' 商品・月）　リッジ回帰 '+pct(report.ridge)+'　/　前年同月法 '+pct(report.benchmark)+'　｜　自動選択はその前の3か月で実施。誤差が大きい場合は発注前に実績を確認してください。</small>');
+ put('planKpi',[['翌月予測 · '+good.length+'商品',good.length?num(total(good.map(p=>p.pred)))+' 点':'—'],['推奨発注 · '+orders.length+'商品',orders.length?num(total(orders.map(p=>p.order)))+' 点':'—'],['納品前の不足リスク',urgent.length+' 商品'],['滞留候補',slow.length+' 商品']].map(([l,v])=>'<article><small>'+l+'</small><strong>'+v+'</strong></article>').join(''));
+ const input=(p,i,k)=>'<input type="number" min="0" max="9999999" aria-label="'+esc(p.name)+(k==='on'?' 手持ち':' 入荷予定')+'" data-key="'+k+'" data-i="'+i+'" value="'+(p[k]??'')+'">';
+ put('decisions',plans.map((p,i)=>'<tr class="'+(i===chosen?'pick':'')+'"><td><button data-row="'+i+'">'+esc(p.name)+'</button></td><td>'+num(p.actual)+'</td><td>'+(p.pred==null?'—':num(p.pred))+'</td><td>'+input(p,i,'on')+'</td><td>'+input(p,i,'arriving')+'</td><td><b class="up">'+(p.order==null?'—':num(p.order))+'</b></td><td>'+(p.cover==null?'—':p.cover.toFixed(1))+'</td><td><span class="'+(['滞留候補','納品前不足'].includes(p.state)?'flag':'')+'">'+p.state+'</span></td><td>'+p.promo+'</td></tr>').join(''));
+ const p=plans[chosen];
+ $('selection').textContent=p.name+'　/　判断の根拠';
+ const demand='直近3か月 '+num(p.recent)+' 点、前年同期 '+num(p.last)+' 点。'+(p.pred==null?'販売履歴が不足しています。':'翌月 '+num(p.pred)+' 点、1日平均 '+(p.pred/days).toFixed(2)+' 点。検証 WAPE '+pct(p.error)+'。');
+ const stock=p.order==null?'販売履歴・需要・在庫の入力を確認してください。':(lead+cycle+buffer)+'日分の目標 '+p.goal+' 点から手持ち '+p.on+' 点と入荷 '+p.arriving+' 点を引き、'+pack+' 点単位で '+p.order+' 点を推奨。'+(p.state==='納品前不足'?'納品までに不足する可能性があります。店舗間移動や納品前倒しを確認してください。':p.state==='滞留候補'?'賞味期限と入荷予定を確認し、追加発注を控えてください。':'');
+ const promo=p.count<10?'通常価格での販売が10点未満のため、値引き試算を保留します。':'通常時の平均単価 ¥'+p.price.toFixed(1)+'。'+discount+'% 引きで1点の粗利は ¥'+p.margin.toFixed(1)+' → ¥'+p.extra.toFixed(1)+'。'+(p.lift==null?'値引き後の粗利がゼロ以下です。':'粗利総額を保つには販売点数を '+pct(p.lift)+' 増やす必要があります。')+(p.promo==='小規模テスト'?'同じ曜日の通常売場と比較し、粗利総額と廃棄数を記録してください。':'');
+ put('explain',[['販売予測',demand],[p.state,stock],[p.promo,promo]].map(([label,body])=>'<article><b>'+label+'</b><p>'+body+'</p></article>').join(''));
+}
+$('branch').onchange=branchChanged;
+$('strategy').onchange=branchChanged;
+settings.forEach(k=>$(k).oninput=planRender);
+$('decisions').onclick=e=>{if(e.target.dataset.row!=null){chosen=+e.target.dataset.row;planRender();$('selection').scrollIntoView({block:'nearest'})}};
+$('decisions').onchange=e=>{
+ const {key,i}=e.target.dataset;if(!key)return;
+ let v=e.target.value;
+ stockBook.get($('branch').value)[+i][key]=/^\d{1,7}$/.test(v)?+v:null;
+ chosen=+i;planRender();
+};
+$('planExport').onclick=()=>csv('plan-'+period(end+1),[
+ ['対象月','店舗','商品','データ','モデル','検証WAPE','直近月販売','予測点数','手持ち','入荷予定','推奨発注','在庫判定','販促案','納品日数','発注間隔','安全日数','単位','値引率%','粗利維持に必要な増加率'],
+ ...plans.map(p=>[period(end+1),$('branch').value,p.name,simulated?'架空':'入力',report.method,pct(p.error),p.actual,p.pred,p.on,p.arriving,p.order,p.state,p.promo,...settings.map(k=>$(k).value),p.count>=10?pct(p.lift):'—'])]);
 function load(rows,source){
  data=rows;end=data.reduce((v,r)=>Math.max(v,r.month),0);
  options={age:ages,season:seasons,slot:slots};
@@ -117,7 +330,7 @@ function load(rows,source){
  put('filters',keys.map(k=>{
   options[k]??=[...new Set(data.map(r=>r[k]))];
   return '<label>'+labels[k]+'<select id="'+k+'"><option value="">すべて</option>'+options[k].map((v,i)=>'<option value="'+esc(v)+'">'+esc(v)+(k==='slot'?' '+times[i]+'時':'')+'</option>').join('')+'</select></label>'
- }).join(''));render()
+ }).join(''));render();resetPlanning(source==='デモデータ')
 }
 function delta(a,b,pt=false){
  if(a==null||b==null||(!pt&&!b))return '比較なし';
