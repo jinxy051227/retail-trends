@@ -1,0 +1,6 @@
+{
+  "packageDirectories": [{"path": "force-app","default": true}],
+  "name": "retail-trends",
+  "namespace": "",
+  "sourceApiVersion": "68.0"
+}
