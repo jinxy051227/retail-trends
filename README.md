@@ -1,5 +1,28 @@
 # Retail Trends ｜ 小売店の商品トレンド分析
 
+**[商品トレンドを分析する](https://retail-lab-360-jp.drycress1024.chatgpt.site/trends/)　｜　[Salesforce 体験版で在庫確認を記録する](https://retail-lab-360-jp.drycress1024.chatgpt.site/trends-crm/)**
+
+インストール・ログイン不要。公開版は架空データを使うブラウザー内のシミュレーションです。Salesforce 組織には接続しません。再読込すると入力内容は消えます。
+
+- **単体版**　「アイスコーヒー」と「夏」を選び、販売点数を前年と比較します。
+- **Salesforce 体験版**　「ToDo を見る」を押し、梅田店のホットコーヒーの補充案を登録します。確認結果を選び、完了を記録します。
+
+<details>
+<summary>開発組織での処理の流れと検証記録</summary>
+
+```mermaid
+flowchart TD
+  A[架空の購買明細] --> B[ブラウザーで販売予測]
+  B --> C[在庫・入荷を考慮して補充量を提案]
+  C --> D[担当者が登録を選択]
+  D --> E[Apex で確認 ToDo を保存]
+  E --> F[担当者が確認結果を記録]
+```
+
+[開発組織での検証と導入手順](salesforce/README.md) · [Apex コントローラー](force-app/main/default/classes/RetailTrendTasks.cls)
+</details>
+
+
 **夏のアイスコーヒーを、どの時間帯に多めに補充するか。** 架空のスーパー3店舗の注文と会員情報を組み合わせ、商品別の販売量と年代ごとの購入傾向を調べる日本語ダッシュボードです。
 
 [分析画面をダウンロード](https://raw.githubusercontent.com/jinxy051227/retail-trends/main/index.html) · [ソースを見る](index.html)
